@@ -35,16 +35,16 @@
 <section class="card panel" id="reports"><div class="panel-head"><h2>Rapports Excel</h2><span class="small">Historique</span></div><div class="list" id="reportsList"><div class="empty">Chargement des rapports…</div></div></section></div>
 <div class="grid"><section class="card panel" id="plants"><div class="panel-head"><h2>Mes plantes</h2><span class="small">Registre de culture</span></div><div class="list" id="plantsList"><div class="empty">Chargement…</div></div></section><section class="card panel"><div class="panel-head"><h2>Connexion</h2></div><div class="item"><div><strong>Base de données</strong><span>Supabase · Row Level Security</span></div><span class="pill">Protégée</span></div><div class="item"><div><strong>Compte actif</strong><span id="userEmail">—</span></div><span class="pill">Authentifié</span></div><div class="footnote">Les données affichées sont limitées par les règles d'accès de votre compte.</div></section></div>
 </div></main></div>
-<script type="module">
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script>
 const SUPABASE_URL="https://uqekxyuwqxwwxegshghc.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_LXvsP5OCIOw-M9yplhDFLw_gmq8kWAo";
-const supabase=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 const $=id=>document.getElementById(id);
 const authView=$("auth"),app=$("app");
 const safe=s=>String(s??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function date(v){if(!v)return"—";const d=new Date(v);return isNaN(d)?safe(v):d.toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"});}
 function statusClass(v){const s=String(v||"").toLowerCase();if(/critical|danger|error|malade|critique/.test(s))return"bad";if(/warning|pending|attention|processing/.test(s))return"warn";return""}
+function showAuthError(message){$("authError").textContent=message;$("authError").style.display="block";}
 async function count(table){const {count,error}=await supabase.from(table).select("id",{count:"exact",head:true});if(error)throw error;return count??0}
 function setList(el,items,empty,render){el.innerHTML=items.length?items.map(render).join(""):'<div class="empty">'+safe(empty)+'</div>'}
 async function loadDashboard(){
@@ -69,17 +69,33 @@ async function loadDashboard(){
   setList($("alertsList"),alertsRes.data||[],"Aucune alerte enregistrée.",a=>'<div class="item"><div><strong>'+safe(a.title||a.message||a.alert_type||"Alerte")+'</strong><span>'+date(a.created_at)+'</span></div><span class="pill '+statusClass(a.severity)+'">'+safe(a.severity||a.status||"Info")+'</span></div>');
   const analyses=analysisRes.data||[];$("analysesRows").innerHTML=analyses.length?analyses.map(a=>'<tr><td>'+safe(pmap[a.plant_id]||"Plante")+'</td><td><span class="pill '+statusClass(a.health_status)+'">'+safe(a.health_status)+'</span></td><td>'+ (a.confidence==null?"—":safe(a.confidence)+"%")+'</td><td class="muted">'+date(a.created_at)+'</td></tr>').join(""):'<tr><td colspan="4" class="muted">Aucune analyse disponible.</td></tr>';
   setList($("reportsList"),reportsRes.data||[],"Aucun rapport généré.",r=>'<div class="item"><div><strong>Rapport du '+date(r.report_date)+'</strong><span>'+safe(r.status)+'</span></div><span class="pill '+statusClass(r.status)+'">'+safe(r.status)+'</span></div>');
- }catch(e){console.error(e);$("authError").textContent="Erreur de chargement : "+(e.message||"vérifiez les autorisations de votre compte.");}
+ }catch(e){console.error(e);showAuthError("Erreur de chargement : "+(e.message||"vérifiez les autorisations de votre compte."));}
  finally{$("refreshBtn").classList.remove("loading")}
 }
 async function showSession(session){
  if(session?.user){authView.classList.add("hidden");app.classList.remove("hidden");$("userEmail").textContent=session.user.email||"Compte connecté";$("avatar").textContent=(session.user.email||"S").charAt(0).toUpperCase();await loadDashboard()}
  else{app.classList.add("hidden");authView.classList.remove("hidden")}
 }
-$("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("authError").textContent="";$("loginBtn").disabled=true;$("loginBtn").textContent="Connexion…";const {error}=await supabase.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)$("authError").textContent=error.message;$("loginBtn").disabled=false;$("loginBtn").textContent="Se connecter";});
-$("logoutBtn").addEventListener("click",async()=>{await supabase.auth.signOut()});
+$("loginForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+ const btn=$("loginBtn");btn.disabled=true;btn.textContent="Connexion…";$("authError").textContent="";
+ try{
+  if(!window.supabase?.createClient)throw new Error("تعذر تحميل خدمة تسجيل الدخول. حدّث الصفحة أو جرّب متصفحاً آخر.");
+  const {data,error}=await supabase.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
+  if(error)throw error;
+  if(data?.session)await showSession(data.session);
+ }catch(err){console.error(err);showAuthError(err.message||"تعذر تسجيل الدخول. تحقق من الاتصال وحاول مجدداً.");}
+ finally{btn.disabled=false;btn.textContent="Se connecter →";}
+});
+$("logoutBtn").addEventListener("click",async()=>{try{await supabase.auth.signOut()}catch(e){showAuthError(e.message)}});
 $("refreshBtn").addEventListener("click",loadDashboard);
-supabase.auth.onAuthStateChange((_event,session)=>{showSession(session)});
-const {data:{session}}=await supabase.auth.getSession();await showSession(session);
+window.addEventListener("unhandledrejection",e=>{console.error(e.reason);showAuthError("حدث خطأ غير متوقع. أعد تحميل الصفحة وحاول مجدداً.");});
+let supabase;
+try{
+ if(!window.supabase?.createClient)throw new Error("تعذر تحميل مكتبة تسجيل الدخول من الإنترنت.");
+ supabase=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+ supabase.auth.onAuthStateChange((_event,session)=>{void showSession(session)});
+ supabase.auth.getSession().then(({data,error})=>{if(error)throw error;return showSession(data.session)}).catch(e=>{console.error(e);showAuthError("تعذر الاتصال بخدمة تسجيل الدخول: "+(e.message||"تحقق من الإنترنت."));});
+}catch(e){console.error(e);showAuthError(e.message);}
 </script>
 </body></html>
