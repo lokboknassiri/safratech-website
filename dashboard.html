@@ -40,26 +40,26 @@
 <script>
 const SUPABASE_URL="https://uqekxyuwqxwwxegshghc.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_LXvsP5OCIOw-M9yplhDFLw_gmq8kWAo";
-let supabaseClient;
+window.supabaseClient = null;
 const $=id=>document.getElementById(id);
 const authView=$("auth"),app=$("app");
 const safe=s=>String(s??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function date(v){if(!v)return"—";const d=new Date(v);return isNaN(d)?safe(v):d.toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"});}
 function statusClass(v){const s=String(v||"").toLowerCase();if(/critical|danger|error|malade|critique/.test(s))return"bad";if(/warning|pending|attention|processing/.test(s))return"warn";return""}
 function showAuthError(message){$("authError").textContent=message;$("authError").style.display="block";}
-async function count(table){const {count,error}=await supabaseClient.from(table).select("id",{count:"exact",head:true});if(error)throw error;return count??0}
+async function count(table){const {count,error}=await window.supabaseClient.from(table).select("id",{count:"exact",head:true});if(error)throw error;return count??0}
 function setList(el,items,empty,render){el.innerHTML=items.length?items.map(render).join(""):'<div class="empty">'+safe(empty)+'</div>'}
 async function loadDashboard(){
  $("refreshBtn").classList.add("loading");
  try{
   const [pc,ac,ic,alc,ghRes,devRes,plantsRes,analysisRes,alertsRes,reportsRes]=await Promise.all([
    count("plants"),count("plant_analyses"),count("camera_images"),count("safra_alerts"),
-   supabaseClient.from("safra_greenhouses").select("name").limit(1).maybeSingle(),
-   supabaseClient.from("safra_devices").select("name,is_active,last_seen_at").order("created_at",{ascending:false}).limit(1).maybeSingle(),
-   supabaseClient.from("plants").select("id,name,is_active,created_at").order("created_at",{ascending:false}).limit(8),
-   supabaseClient.from("plant_analyses").select("id,plant_id,health_status,confidence,created_at").order("created_at",{ascending:false}).limit(6),
-   supabaseClient.from("safra_alerts").select("id,title,message,severity,status,created_at").order("created_at",{ascending:false}).limit(5),
-   supabaseClient.from("safra_daily_reports").select("report_date,status,report_path,sent_at").order("report_date",{ascending:false}).limit(5)
+   window.supabaseClient.from("safra_greenhouses").select("name").limit(1).maybeSingle(),
+   window.supabaseClient.from("safra_devices").select("name,is_active,last_seen_at").order("created_at",{ascending:false}).limit(1).maybeSingle(),
+   window.supabaseClient.from("plants").select("id,name,is_active,created_at").order("created_at",{ascending:false}).limit(8),
+   window.supabaseClient.from("plant_analyses").select("id,plant_id,health_status,confidence,created_at").order("created_at",{ascending:false}).limit(6),
+   window.supabaseClient.from("safra_alerts").select("id,title,message,severity,status,created_at").order("created_at",{ascending:false}).limit(5),
+   window.supabaseClient.from("safra_daily_reports").select("report_date,status,report_path,sent_at").order("report_date",{ascending:false}).limit(5)
   ]);
   for(const r of [ghRes,devRes,plantsRes,analysisRes,alertsRes,reportsRes])if(r.error)throw r.error;
   $("plantsCount").textContent=pc;$("analysesCount").textContent=ac;$("imagesCount").textContent=ic;$("alertsCount").textContent=alc;
@@ -83,20 +83,20 @@ $("loginForm").addEventListener("submit",async e=>{
  const btn=$("loginBtn");btn.disabled=true;btn.textContent="Connexion…";$("authError").textContent="";
  try{
   if(!window.supabase?.createClient)throw new Error("تعذر تحميل خدمة تسجيل الدخول. حدّث الصفحة أو جرّب متصفحاً آخر.");
-  const {data,error}=await supabaseClient.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
+  const {data,error}=await window.supabaseClient.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
   if(error)throw error;
   if(data?.session)await showSession(data.session);
  }catch(err){console.error(err);showAuthError(err.message||"تعذر تسجيل الدخول. تحقق من الاتصال وحاول مجدداً.");}
  finally{btn.disabled=false;btn.textContent="Se connecter →";}
 });
-$("logoutBtn").addEventListener("click",async()=>{try{await supabaseClient.auth.signOut()}catch(e){showAuthError(e.message)}});
+$("logoutBtn").addEventListener("click",async()=>{try{await window.supabaseClient.auth.signOut()}catch(e){showAuthError(e.message)}});
 $("refreshBtn").addEventListener("click",loadDashboard);
 window.addEventListener("unhandledrejection",e=>{console.error(e.reason);showAuthError("حدث خطأ غير متوقع. أعد تحميل الصفحة وحاول مجدداً.");});
 try{
  if(!window.supabase?.createClient)throw new Error("تعذر تحميل مكتبة تسجيل الدخول من الإنترنت.");
- supabaseClient = window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
- supabaseClient.auth.onAuthStateChange((_event,session)=>{void showSession(session)});
- supabaseClient.auth.getSession().then(({data,error})=>{if(error)throw error;return showSession(data.session)}).catch(e=>{console.error(e);showAuthError("تعذر الاتصال بخدمة تسجيل الدخول: "+(e.message||"تحقق من الإنترنت."));});
+ window.supabaseClient = window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+ window.supabaseClient.auth.onAuthStateChange((_event,session)=>{void showSession(session)});
+ window.supabaseClient.auth.getSession().then(({data,error})=>{if(error)throw error;return showSession(data.session)}).catch(e=>{console.error(e);showAuthError("تعذر الاتصال بخدمة تسجيل الدخول: "+(e.message||"تحقق من الإنترنت."));});
 }catch(e){console.error(e);showAuthError(e.message);}
 </script>
 </body></html>
