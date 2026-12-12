@@ -40,6 +40,7 @@
 <script>
 const SUPABASE_URL="https://uqekxyuwqxwwxegshghc.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_LXvsP5OCIOw-M9yplhDFLw_gmq8kWAo";
+let supabaseClient;
 const $=id=>document.getElementById(id);
 const authView=$("auth"),app=$("app");
 const safe=s=>String(s??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -93,7 +94,7 @@ $("refreshBtn").addEventListener("click",loadDashboard);
 window.addEventListener("unhandledrejection",e=>{console.error(e.reason);showAuthError("حدث خطأ غير متوقع. أعد تحميل الصفحة وحاول مجدداً.");});
 try{
  if(!window.supabase?.createClient)throw new Error("تعذر تحميل مكتبة تسجيل الدخول من الإنترنت.");
- const supabaseClient = window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+ supabaseClient = window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
  supabaseClient.auth.onAuthStateChange((_event,session)=>{void showSession(session)});
  supabaseClient.auth.getSession().then(({data,error})=>{if(error)throw error;return showSession(data.session)}).catch(e=>{console.error(e);showAuthError("تعذر الاتصال بخدمة تسجيل الدخول: "+(e.message||"تحقق من الإنترنت."));});
 }catch(e){console.error(e);showAuthError(e.message);}
